@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>列車駛過東鐵綫</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e0e0;
+            line-height: 1.8;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                linear-gradient(rgba(10, 14, 39, 0.75), rgba(10, 14, 39, 0.75)),
+                url('https://agi-prod-file-upload-public-main-use1.s3.amazonaws.com/d5a70f2d-1a4c-4ccf-a4b0-436b24cd8dfa');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        .train-window {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #32a8c6 transparent;
+        }
+
+        .train-window::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .train-window::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .train-window::-webkit-scrollbar-thumb {
+            background: #32a8c6;
+            border-radius: 4px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid rgba(50, 168, 198, 0.3);
+        }
+
+        .station-info {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .station-name {
+            font-size: 28px;
+            font-weight: bold;
+            color: #32a8c6;
+            text-shadow: 0 2px 8px rgba(50, 168, 198, 0.4);
+        }
+
+        .station-broadcast {
+            font-size: 13px;
+            color: #999;
+            font-style: italic;
+            max-width: 500px;
+        }
+
+        .time-display {
+            font-size: 14px;
+            color: #666;
+            text-align: right;
+        }
+
+        .narrative-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 30px;
+            margin: 40px 0;
+        }
+
+        .narrative-text {
+            background: rgba(0, 0, 0, 0.4);
+            border-left: 4px solid #32a8c6;
+            padding: 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            line-height: 2;
+            color: #e0e0e0;
+            max-height: 400px;
+            overflow-y: auto;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .narrative-text::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .narrative-text::-webkit-scrollbar-thumb {
+            background: #32a8c6;
+            border-radius: 3px;
+        }
+
+        .narrative-text p {
+            margin-bottom: 1.5em;
+        }
+
+        .text-fading-in {
+            animation: fadeIn 0.5s ease-in forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 30px;
+        }
+
+        .choice-btn {
+            padding: 14px 20px;
+            background: linear-gradient(135deg, #32a8c6 0%, #2190a0 100%);
+            color: #fff;
+            border: 2px solid #32a8c6;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .choice-btn:hover {
+            background: linear-gradient(135deg, #3fbfd4 0%, #32a8c6 100%);
+            transform: translateX(8px);
+            box-shadow: 0 4px 12px rgba(50, 168, 198, 0.4);
+        }
+
+        .choice-btn:active {
+            transform: translateX(4px);
+        }
+
+        .choice-btn::before {
+            content: "◈ ";
+            color: #ffd700;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .station-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .station-btn {
+            padding: 12px;
+            background: rgba(50, 168, 198, 0.1);
+            border: 2px solid #32a8c6;
+            color: #32a8c6;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .station-btn:hover {
+            background: rgba(50, 168, 198, 0.2);
+            transform: scale(1.05);
+        }
+
+        .station-btn.selected {
+            background: #32a8c6;
+            color: #0a0e27;
+            transform: scale(1.08);
+            box-shadow: 0 0 15px rgba(50, 168, 198, 0.5);
+        }
+
+        .proceed-btn {
+            padding: 14px 24px;
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .proceed-btn:hover {
+            background: linear-gradient(135deg, #3dd17c 0%, #2ecc71 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
+        }
+
+        .proceed-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stats-container {
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid #32a8c6;
+            border-radius: 8px;
+            padding: 30px;
+            margin-top: 30px;
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .stats-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: #32a8c6;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .stat-line {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(50, 168, 198, 0.2);
+        }
+
+        .stat-line:last-child {
+            border-bottom: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            padding: 10px 16px;
+            background: rgba(50, 168, 198, 0.2);
+            border: 1px solid #32a8c6;
+            color: #32a8c6;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: #32a8c6;
+            color: #0a0e27;
+        }
+
+        .sound-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            background: #32a8c6;
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(50, 168, 198, 0.3);
+        }
+
+        .sound-toggle:hover {
+            background: #3fbfd4;
+            transform: scale(1.1);
+        }
+
+        .sound-toggle.muted {
+            background: #666;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .train-window {
+                padding: 20px;
+            }
+
+            .station-name {
+                font-size: 20px;
+            }
+
+            .narrative-text {
+                font-size: 14px;
+                padding: 20px;
+                line-height: 1.8;
+                max-height: 300px;
+            }
+
+            .choice-btn {
+                font-size: 14px;
+                padding: 12px 16px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .station-broadcast {
+                max-width: 100%;
+            }
+
+            .sound-toggle {
+                width: 40px;
+                height: 40px;
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="sound-toggle" id="soundToggle">🔊</button>
+
+    <div class="container">
+        <div class="train-window">
+            <div class="header">
+                <div class="station-info">
+                    <div class="station-name" id="stationName">東鐵綫</div>
+                    <div class="station-broadcast" id="broadcastMsg">列車即將出發...</div>
+                </div>
+                <div class="time-display" id="timeDisplay">19:00</div>
+            </div>
+
+            <div class="narrative-content">
+                <div class="narrative-text" id="narrativeText"></div>
+            </div>
+
+            <div id="choicesContainer" class="choices-container"></div>
+
+            <div id="statsContainer" class="stats-container hidden"></div>
+        </div>
+    </div>
+
+    <audio id="trainAudio" loop style="display:none;">
+        <source src="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQIAAAAAAA==" type="audio/wav">
+    </audio>
+
+    <script>
+        const gameState = {
+            currentPhase: 'prologue',
+            visitedStations: [],
+            selectedStations: [],
+            stationChoices: {},
+            soundEnabled: true,
+            startTime: new Date().getTime(),
+            stationBroadcasts: {
+                'prologue': '列車正在緩緩駛進東鐵綫...',
+                '九龍塘': '下一站，九龍塘，乘客可以轉乘觀塘綫。本班列車不停大埔墟站，前往大埔墟站嘅乘客，請喺大學站等待下一班列車。',
+                '粉嶺': '下一站，粉嶺。',
+                '上水': '下一站，上水。本班列車的終點站是羅湖，前往落馬洲的乘客，請在上水站轉乘前往落馬洲的列車。',
+                '羅湖': '往羅湖嘅列車即將到達，自動閘門打開後，請小心月台空隙。'
+            }
+        };
+
+        const narrativeContent = {
+            prologue: {
+                stationName: '金鐘站 Admiralty',
+                text: `月台廣播在潮濕空氣中響起：「往羅湖嘅列車即將到達，請先讓乘客落車⋯⋯」
+
+列車正在緩緩駛進東鐵綫。（唉，我喜歡火車站，多過地鐵站。）
+
+「請勿靠近車門。」（唉，我喜歡沒有圍欄，可以清晰看到月台的對面的時光。）
+
+我站在第三節車廂門前，低頭打字。訊息傳送成功的提示音很輕：
+
+「如果現在我們各自任意上一節車廂，在這趟車隨便哪個站下車，能在月台上看見彼此------就不分手。」
+
+列車進站的風吹亂我的頭髮。門開，人潮湧動。
+
+我走進第三節車廂，轉身時點亮手機螢幕，那個叫「冰點」的情侶共享位置軟件還開著。我沒有刪除這個軟件，也沒有停止共享定位。
+
+門關。列車啟動。
+
+對座是一對約三十歲的情侶。女生把手機轉向男友，螢幕上是地產app的頁面：「金鐘站上蓋，632呎」。她指尖輕點「2180萬」那行紅色數字，低聲說：「我媽說至少要看三間再決定買邊一間。」男友盯著螢幕，喉結動了一下，沒有說話。
+
+我想起媽媽最後一次問我的語氣「他有沒有什麼計劃？」我當然知道她問的不是人生計劃，而是房子、車子、存款裡那些看得見的東西。我笑著說「沒有特別談過」，她就沒再問了。
+
+他不會為這些事情煩惱。這是我最初喜歡他的原因之一。他實實在在地工作，下班後就是下班，從不翻看房價，也不在凌晨三點計算首期還差多少。有時候我甚至覺得，這種「不想太多」的能力本身就是一種超能力。在香港這座城市裡，敢於不為未來焦慮，幾乎是奢侈的。
+
+我們從不談論置業。他不提，我也裝作不需要提。
+
+有一次我試探性地說「如果有天想在這裡安定下來呢」，他笑著說「到時再看」，然後轉身去煮飯了。我站在廚房門口，怔怔地看著他的背影，跟一個這樣的男孩在一起，需要莫大的勇氣。
+
+我哼著楊千嬅的《野孩子》，他也不會聽得出我的言外之意。
+
+我也不談結婚。或者說，這個話題在我們之間從未真正展開過。久而久之，沉默就變成了一種默契。
+
+我無法安穩地躲在烏托邦裡，為一個根本不存在的未來而焦慮，雖然沒有用，但這也是無法逃避的現實。
+
+對座的情侶起身下車，她的男友無聲地跟在身後。他們也許會因為房價而分手，也許不會。但至少他們有在談論，在為同一個想像的未來而爭執。
+
+我想起他每次出門如常地去打工，如常地存錢，卻對這些錢的用途始終興味不濃。他不是懶散，只是真的不為未來想太多。這種徹底的活在當下，本來應該是浪漫的。
+
+但在香港，在金鐘站，在媽媽期待的眼神裡，它逐漸變成了一種無法彌合的鴻溝。
+
+我始終沒有勇氣像他一樣活著。而他，根本不明白我在為什麼煩惱。
+
+我關掉螢幕。
+
+月台上，那對情侶正走向出口，我想：至少他們在同一條線上。
+
+而我和他，從一開始，就在月台的兩岸，列車駛在東鐵綫，卻往一個我們倆無法到達的地方駛去。`,
+                choices: [
+                    { text: '列車繼續行駛。你想進入哪節車廂的記憶？', type: 'station-selector' }
+                ]
+            },
+            '九龍塘': {
+                stationName: '九龍塘 Kowloon Tong',
+                text: `每週三晚上七點二十分，我會站在九龍塘站的7-11這個位置。
+
+不是因為有什麼特別的計劃，這是她下班的時間，觀塘綫和東鐵綫在這裡交匯，我就在交匯處轉乘九龍塘的位置等她。
+
+手裡拎著便利店的塑膠袋。裡面是便當，或者今天新發現的零食，亦或只是一罐她喜歡喝的檸檬茶。她咬著便當的邊角，抬頭對我笑。那時候我就想，這差不多是我每天最期待的事了。
+
+人潮湧動，我看著乘客湧出車廂。她的身影------棕色帆布包，黑色長褲，頭髮散落在肩上。每次看到她的那一刻，我都會下意識地挺直腰板。
+
+她走出來時，總會先揉一下右肩。整天對著電腦的職業病。我自然地接過她沉重的托特包，她會鬆一口氣，肩膀塌下來的弧度像卸下某種看不見的鎧甲。
+
+「累不累？」我會問。
+
+她通常不會直接回答，只是靠在我身上，用頭蹭我的肩膀。
+
+擁擠的九龍塘站，人群熙攘。每當她靠過來的時候，周圍的人潮好像都變得無關緊要了。我會自然地張開手臂，把她圍進我的懷裡。在這個轉乘通道裡，在幾千個每天匆匆經過的陌生人中間，我會給她圍成一個圈。一個只屬於我們兩個人的圈。
+
+那時候我沒想過什麼叫「遷就」。我只知道，她喜歡米線，我就每週三都帶她去吃那家店。她說飽了，我就習慣地拿過她的碗把剩下的麵吃掉。她累了，我就讓她靠著。她冷了，我就把手放進她的口袋裡，用手溫暖她的手指。
+
+直到有一次，她在吃麵時忽然說：「其實我不太喜歡米線。」
+
+我愣住了。
+
+「那為什麼每次都要吃？」
+
+她頓了頓，聲音很輕：「因為你喜歡啊。」
+
+我放下筷子，看著她的臉。她低著頭，在湯裡戳著魚腐。我突然意識到，我以為我在遷就她，但其實她一直在遷就我。而且，她遷就得那麼習慣，那麼無聲，以至於我從未注意到。
+
+「那妳為什麼不早說？」我問。
+
+她沒有回答。只是把碗推到一邊，說「不吃了」。
+
+那之後，我開始注意到很多事情。她說「隨便」，其實是因為我沒問清楚。她靠在我身上，其實是因為她太累了，累到沒有力氣站直。我以為是親密，其實是疲憊。我以為是默契，其實是習慣。我們都在習慣彼此的遷就，習慣到分不清那是愛還是慣性，我們也分不清，愛到現在是習慣，還是愛？
+
+列車減速。窗外是熟悉的轉乘通道，那些我站過無數次的樓梯，那條我們走過幾百遍的走廊。我坐在位置上，看著窗外那些匆匆上下車的人。香港很繁忙很擁擠，人轉來轉去，撞來撞去，我卻從沒想過在人潮裡會丟失了你。`,
+                choices: [
+                    { text: '我明白了，我們從來沒有真正談過任何事。', type: 'reflection' },
+                    { text: '也許她一開始就在遷就我。', type: 'reflection' },
+                    { text: '我應該早一點發現。', type: 'reflection' }
+                ]
+            },
+            '粉嶺': {
+                stationName: '粉嶺 Fanling',
+                text: `「下一站，粉嶺。」
+
+一群穿校服的中學生湧入車廂。兩個男女隔著書包站著，在旁人看不見的角度，手指偷偷勾在一起。只勾住小指，勾得很緊。他們沒有說話，也沒有對視。到站時鬆開，女孩下車前回頭看了一眼，男孩在車內揮手。
+
+我看著他們，忽然有點難以呼吸。
+
+中三那年，他是高中的師兄，很高大，走在走廊裡時會自然地引起注意。陽光透過玻璃窗灑在他的側臉上，我喜歡這種踏實的感覺。他會站在月台的某個角落，假裝在看站牌，但每次列車進站時，他的眼神都會掃向我會下車的位置。我會故意走得很慢，讓他有機會跟上來，然後我們會隔著一段距離，一前一後，一起走向校門。我總是很害怕被老師發現，畢竟「中學生不應談戀愛」，我們不能在走廊裡靠得太近，不能一起吃飯，甚至連同時進入學校都要錯開時間。
+
+初戀最甜的事當然是有人接放學，有一次下雨，他就站在校門口，我跑過去，他才笑著說「我就想確認一下你安不安全，是不是又忘記帶傘」。他個子很高，傘總是向我這邊傾，雨淋濕他半邊的校服襯衫，也總是不在意。他會在我還沒開口時就自然地接過我的書包，背在他的肩上。他的肩膀很寬，書包在他身上看起來就變得微不足道了。有時候我會故意走得慢一點，只為了看他背著我的書包走在我前面的樣子。那時候我以為，這就是永遠了。
+
+窗外掠過熟悉的月台，看著車廂裡的那對學生，看著他們勾著小指，看著他們假裝無關痛癢，看著他們在下車時才敢揮手說再見。
+
+有一次他問我：「妳怕什麼呢？怕被發現嗎？」
+
+我說：「怕失去你啊。」
+
+他笑了，說：「不會的。」
+
+那時候我們都相信永遠。相信這個擁抱會一直持續，相信他永遠會在粉嶺站等我，相信距離只是暫時的，終有一天我們可以理直氣壯地牽手走在陽光下。後來長大了，我們真的可以牽手了。我們在九龍塘站抱在一起，在擁擠的人潮中他給我圍成一個圈。沒有人會罵我們，沒有人會反對，沒有規則禁止我們靠得更近。
+
+但那時候的悸動，已經再也回不來了。
+
+那時候他問我「妳怕什麼」，我說「怕失去你」。我失去的原來是那種純粹的、毫無條件的、可以為了一個眼神就紅臉的悸動。
+
+我失去了相信永遠的能力。
+
+車廂裡的那對學生下車了。男孩在車內揮手，女孩在月台上回頭看。他們有著整個未來在眼前，卻不知道未來會把悸動換成什麼。`,
+                choices: [
+                    { text: '那時候我們真的相信永遠。', type: 'reflection' },
+                    { text: '長大後，我失去了什麼？', type: 'reflection' },
+                    { text: '也許悸動永遠回不來。', type: 'reflection' }
+                ]
+            },
+            '上水': {
+                stationName: '上水 Sheung Shui',
+                text: `「下一站，上水。本班列車的終點站是羅湖，前往落馬洲的乘客，請在上水站轉乘前往落馬洲的列車」
+
+跨境學童拖著書包上車，熟練地用腳擋住車門，讓後面拖著更大箱子的母親趕上。母子沒有對話，動作流暢得像排練過千百次。看著他們，我想起她剛來香港時的樣子。
+
+那時候她是跨境學生。每天從羅湖坐東鐵綫到香港上學，她會在放學後匆匆趕車回羅湖，直到疫情後她搬來了香港，搬來了上水。
+
+那時候我還住在上水。她來香港的第一個月正是冬天，我帶著她去梧桐河散步。我記得她站在橋上，眼神呆呆地望著對岸深圳的京基100。她說，在羅湖家裡也能看見這棟樓。同一棟樓，不同的角度，卻有不同的故事。
+
+她的媽媽有情緒病。她從來沒有直接說過具體情況，但我看得出來，她媽媽的情緒定是陰晴不定，她才需要時刻去察言觀色。這個時候，什麼都要靠她，她要煮飯、買菜、做家務，還要想著怎麼在學業和家務之間取得平衡。我能做的不多。但我可以在她累的時候，讓她靠在我身上。
+
+她總是很害怕。我看得出來。她害怕自己承受不住生活的壓力，害怕這座城市會永遠這樣讓她喘不過氣。但每當她靠在我身上時，她的肩膀會逐漸放鬆，呼吸會變得深長。她會閉上眼睛，是放下擔子的真正的休息。
+
+那時候我對愛的理解很簡單：她累了，我就讓她靠著。她冷了，我就給她溫暖。她需要一個人站在她身邊，見證她的疲憊，不要求她改變，不要求她更堅強，只是陪著她，從後面抱著她，給她圍成一個圈。
+
+那時候我覺得這就夠了。只要我在，她就可以什麼都不想。她可以放下對媽媽的擔心，暫時忘記妹妹的責任，不去計算房租、學費、生活費。她可以只是一個女孩，而不是一個必須堅強的長女。
+
+我一直遷就著她，我在遷就她無法改變的家庭，所以不公開我們的感情。我在遷就她對這座城市的不適應，所以盡量跟她窩在我的房間裡。我甚至遷就她對未來的恐懼，因為她害怕未來，所以我就什麼都不說，也不許下沒有保障的承諾。
+
+如果我談論未來，她就要面對未來。如果我有計劃，她就要參與計劃。而她已經夠累了。她不需要再負責任何東西。所以我就站在她身後，什麼都不要求，什麼都不催促，讓她可以一直靠著，一直休息，一直活在當下，不去想那些沉重的東西。
+
+窗外掠過梧桐河。對岸深圳的樓群依舊燈火通明，比北區這邊更密、更亮。她曾經站在羅湖看著香港，想像對岸的生活會是什麼樣子。現在她站在香港看著羅湖，懷念一個回不去的過去。
+
+我什麼都沒說，就像梧桐河邊的那棵樹一樣，站著，不說話，讓她可以靠著。
+
+但樹永遠無法真正擁抱人。它只是站著，永遠等待依靠。`,
+                choices: [
+                    { text: '我一直在遷就她的痛苦。', type: 'reflection' },
+                    { text: '沉默不是保護，是逃避。', type: 'reflection' },
+                    { text: '樹無法擁抱人。', type: 'reflection' }
+                ]
+            },
+            'epilogue': {
+                stationName: '羅湖 Lo Wu',
+                text: `「往羅湖嘅列車即將到達，自動閘門打開後，請小心月台空隙」
+
+列車停穩的瞬間，我就走出了車廂。
+
+羅湖站的燈光比記憶中更白、更冷。我站在黃線後，沒有移動。月台上的人開始向出口湧去，拖著行李箱的輪子聲、廣播聲、腳步聲混在一起，但我只盯著第三節車廂的門。
+
+我知道她就在這。冰點軟件上，她跟我都在這個定位附近。
+
+我想像她會從哪扇門走出來。她總是習慣走中間那扇，
+
+我站直了些，試圖讓自己在人群中顯眼一點。如果她下車，我想讓她一眼就看見我。
+
+如果她走向我，我該說什麼？
+
+人潮從我身邊分流而過。
+
+門開了。
+
+車門滑開時，我先看見的是月台對面。一個穿灰色外套的身影站在那裡，在流動的人潮中像一塊靜止的礁石。他站得很直，肩膀的線條我閉著眼都能畫出來。
+
+是他。
+
+他真的在這裡下車了。
+
+我的腳踩上月台地面，膝蓋有些發軟。手機在掌心震動，冰點的通知亮起：「他正在羅湖站。」
+
+我知道。我看到了。
+
+他就站在對面，隔著兩條軌道，隔著二十米的距離，隔著幾年來所有我們沒有說出口的話。
+
+他似乎在尋找什麼。他的視線掃過人群，從左到右，再從右到左。他的目光曾掠過我所在的方向，但沒有停留------也許是人太多，也許是光線太暗，也許是他根本沒想到我會站在這裡不動。
+
+我看見他抬起手，像是要整理頭髮，又像是某種猶豫的姿勢。那是他的習慣動作，每當他緊張或不知所措時，就會用手指梳過頭髮。
+
+我想舉起手。我的右手在口袋裡蜷縮又張開，掌心全是汗。
+
+舉起來。只需要舉起來。揮一下。喊一聲他的名字。
+
+一個旅行團從我面前經過，鮮豔的旗子擋住了視線。三秒鐘後，旗子移開，他還在原地。
+
+車廂的人都走光了。
+
+門關上。
+
+她沒有出來。
+
+我盯著那扇緊閉的門，直到下一班列車進站的廣播響起。冰點上的圓點還在閃爍，顯示「她正在羅湖站」。
+
+我再次掃視月台。一個個陌生的面孔，匆忙的、疲憊的、茫然的。沒有她。
+
+也許她根本沒下車。也許她還在車上，正在回金鐘的路上。也許這場遊戲從一開始就只有我當真。
+
+我看見他的背影融進人潮，灰色外套在燈光下變成模糊的一團。他的頭微微低著，像是在看手機。
+
+我的右手終於從口袋裡抽出來，垂在身側。
+
+喉嚨像被什麼堵住了，發不出聲音。
+
+列車進站的風吹過來，揚起我的頭髮。下一班往金鐘的車開門了，人們上車下車，生命在這月台上進行著無數次短暫的交匯與分離。
+
+我沒有上車。
+
+也沒有走向他。
+
+只是站在原地，站在羅湖站冰冷的燈光下，站在我終於看見他、卻不敢靠近的二十米之外。
+
+而這二十米，突然變得好長。
+
+長過整條東鐵綫。
+
+當列車緩緩駛過東鐵綫，就沒有火車可以講的愛情了。
+
+【完】`
+            }
+        };
+
+        function initGame() {
+            playSound();
+            showPrologue();
+        }
+
+        function playSound() {
+            if (gameState.soundEnabled) {
+                const audio = document.getElementById('trainAudio');
+                audio.play().catch(() => {});
+            }
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            const btn = document.getElementById('soundToggle');
+            if (gameState.soundEnabled) {
+                btn.textContent = '🔊';
+                btn.classList.remove('muted');
+                playSound();
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.add('muted');
+                document.getElementById('trainAudio').pause();
+            }
+        }
+
+        function showPrologue() {
+            gameState.currentPhase = 'prologue';
+            displayNarrative('prologue', true);
+        }
+
+        function displayNarrative(station, isFirst = false) {
+            const content = narrativeContent[station];
+            const stationName = document.getElementById('stationName');
+            const broadcastMsg = document.getElementById('broadcastMsg');
+            const narrativeText = document.getElementById('narrativeText');
+            const choicesContainer = document.getElementById('choicesContainer');
+
+            stationName.textContent = content.stationName;
+            broadcastMsg.textContent = gameState.stationBroadcasts[station];
+            
+            narrativeText.innerHTML = '';
+            choicesContainer.innerHTML = '';
+
+            const textParagraphs = content.text.split('\n\n');
+            textParagraphs.forEach((para, index) => {
+                const p = document.createElement('p');
+                p.textContent = para;
+                p.style.opacity = '0';
+                narrativeText.appendChild(p);
+                
+                setTimeout(() => {
+                    p.classList.add('text-fading-in');
+                }, index * 100);
+            });
+
+            if (station === 'prologue') {
+                showStationSelector();
+            } else if (station === 'epilogue') {
+                showEndStats();
+            } else {
+                showStationChoices(station, content.choices);
+            }
+
+            document.querySelector('.train-window').scrollTop = 0;
+        }
+
+        function showStationSelector() {
+            const choicesContainer = document.getElementById('choicesContainer');
+            choicesContainer.innerHTML = `
+                <div style="margin-top: 30px;">
+                    <div class="station-selector">
+                        <button class="station-btn" data-station="九龍塘">
+                            <div style="font-size: 14px; font-weight: bold;">九龍塘</div>
+                        </button>
+                        <button class="station-btn" data-station="粉嶺">
+                            <div style="font-size: 14px; font-weight: bold;">粉嶺</div>
+                        </button>
+                        <button class="station-btn" data-station="上水">
+                            <div style="font-size: 14px; font-weight: bold;">上水</div>
+                        </button>
+                    </div>
+                    <div style="margin-top: 20px; padding: 15px; background: rgba(50, 168, 198, 0.1); border-radius: 6px; font-size: 14px; color: #b0e0e6;">
+                        <p>💡 選擇起始站點，之後將隨機進入其他站點。</p>
+                    </div>
+                    <button class="proceed-btn" id="proceedBtn" disabled>從此站開始遊歷</button>
+                    <button class="proceed-btn" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%); margin-top: 10px;" id="skipBtn">直接前往羅湖站</button>
+                </div>
+            `;
+
+            document.querySelectorAll('.station-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const station = this.dataset.station;
+                    document.querySelectorAll('.station-btn').forEach(b => b.classList.remove('selected'));
+                    this.classList.add('selected');
+                    gameState.selectedStations = [station];
+                    document.getElementById('proceedBtn').disabled = false;
+                });
+            });
+
+            document.getElementById('proceedBtn').addEventListener('click', () => {
+                if (gameState.selectedStations.length > 0) {
+                    const firstStation = gameState.selectedStations[0];
+                    gameState.visitedStations.push(firstStation);
+                    gameState.selectedStations = [];
+                    displayNarrative(firstStation);
+                }
+            });
+
+            document.getElementById('skipBtn').addEventListener('click', () => {
+                gameState.visitedStations = [];
+                displayNarrative('epilogue');
+            });
+        }
+
+        function getRandomRemainingStation() {
+            const allStations = ['九龍塘', '粉嶺', '上水'];
+            const remainingStations = allStations.filter(s => !gameState.visitedStations.includes(s));
+            if (remainingStations.length === 0) return 'epilogue';
+            return remainingStations[Math.floor(Math.random() * remainingStations.length)];
+        }
+
+        function showStationChoices(station, choices) {
+            const choicesContainer = document.getElementById('choicesContainer');
+            choicesContainer.innerHTML = '';
+
+            choices.forEach((choice, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = choice.text;
+                btn.addEventListener('click', () => {
+                    gameState.stationChoices[station] = choice.text;
+                    
+                    const nextStation = getRandomRemainingStation();
+                    
+                    if (nextStation !== 'epilogue') {
+                        gameState.visitedStations.push(nextStation);
+                        displayNarrative(nextStation);
+                    } else {
+                        displayNarrative('epilogue');
+                    }
+                });
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        function showEndStats() {
+            const statsContainer = document.getElementById('statsContainer');
+            statsContainer.classList.remove('hidden');
+
+            const journey = gameState.visitedStations.length > 0 
+                ? gameState.visitedStations.join(' → ') 
+                : '(直接跳過)';
+
+            const readingTime = Math.floor((new Date().getTime() - gameState.startTime) / 1000 / 60);
+
+            const choicesSummary = Object.keys(gameState.stationChoices).length > 0
+                ? Object.entries(gameState.stationChoices)
+                    .map(([station, choice]) => `<div style="margin: 8px 0; padding: 8px; background: rgba(50, 168, 198, 0.1); border-radius: 4px;">${station}: ${choice}</div>`)
+                    .join('')
+                : '<div style="color: #666;">（無選擇記錄）</div>';
+
+            statsContainer.innerHTML = `
+                <div class="stats-title">你的遊歷記錄</div>
+                <div style="border-top: 1px solid rgba(50, 168, 198, 0.2); padding-top: 20px;">
+                    <div class="stat-line">
+                        <span>進入的站點：</span>
+                        <span style="color: #32a8c6;">${journey}</span>
+                    </div>
+                    <div class="stat-line">
+                        <span>總閱讀時間：</span>
+                        <span style="color: #32a8c6;">${readingTime} 分鐘</span>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <div style="color: #32a8c6; font-weight: bold; margin-bottom: 10px;">你在各站的思考：</div>
+                    ${choicesSummary}
+                </div>
+
+                <div class="controls">
+                    <button class="control-btn" onclick="location.reload()">🔄 重新開始</button>
+                    <button class="control-btn" onclick="showStationSelector()">📍 重新規劃路線</button>
+                </div>
+            `;
+        }
+
+        document.getElementById('soundToggle').addEventListener('click', toggleSound);
+
+        initGame();
+    </script>
+</body>
+</html>
